@@ -576,13 +576,19 @@ function viaSS(t,onEnd,fail){try{const s=speechSynthesis;if(s.speaking||s.pendin
  u.onstart=()=>{started=true;ssOK=true};u.onend=()=>{if(started&&onEnd)onEnd()};
  u.onerror=ev=>{if(!started&&!/interrupted|canceled/.test(ev.error||''))bad()};
  s.speak(u);eng='device';setTimeout(()=>{if(!started&&!ssOK)bad()},1800);return true}catch(e){return false}}
-function say(text,onEnd){const t=String(text).replace(/\|/g,'').replace(/〇〇/g,'なになに');
+let CL=null;const curl={};const au=new Audio();au.preload='auto';
+fetch('audio/clips.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j==='object')CL=j}).catch(()=>{});
+function clip(k){if(!CL||typeof CL[k]!=='string')return null;if(!curl[k]){try{const b=atob(CL[k]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);curl[k]=URL.createObjectURL(new Blob([u],{type:'audio/mpeg'}))}catch(e){return null}}return curl[k]}
+function say(text,onEnd,quiet){const key=String(text).replace(/\|/g,'');const c=clip(key);
+ if(c){try{au.pause();au.src=c;au.playbackRate=st.rate;au.onended=()=>{onEnd&&onEnd()};const pr=au.play();eng='clip';if(pr&&pr.catch)pr.catch(()=>{if(!quiet)sayLive(key,onEnd)});return}catch(e){}}
+ if(quiet)return;sayLive(key,onEnd)}
+function sayLive(text,onEnd){const t=String(text).replace(/〇〇/g,'なになに');
  const fail=()=>{if(!viaTTS(t,onEnd))toast('음성이 나오지 않아요. 무음 모드(벨소리 스위치)와 볼륨을 확인해 주세요.')};
  if(hasSS&&!ssBad&&(jv||!tts)&&viaSS(t,onEnd,fail))return;
  if(viaTTS(t,onEnd))return;
- toast('이 기기에서는 음성을 재생할 수 없어요')}
+ toast('이 문장은 이 기기에서 음성을 재생할 수 없어요')}
 function sayAll(lines){let i=0;const nx=()=>{if(i<lines.length)say(lines[i++],()=>setTimeout(nx,350))};nx()}
-function hush(){try{speechSynthesis.cancel()}catch(e){}try{const r=tts&&tts.stop();r&&r.catch&&r.catch(()=>{})}catch(e){}}
+function hush(){try{au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}try{const r=tts&&tts.stop();r&&r.catch&&r.catch(()=>{})}catch(e){}}
 
 function gain(n){const d=today();if(st.last!==d){st.streak=st.last===shift(d,-1)?st.streak+1:1;st.last=d;st.best=Math.max(st.best,st.streak)}st.xp+=n;st.days[d]=(st.days[d]||0)+n;save()}
 const streak=()=>st.last===today()||st.last===shift(today(),-1)?st.streak:0;
@@ -629,7 +635,7 @@ function vKana(){$('#kn-lv').textContent=`${st.kana}/20행 해금 · ${st.kana<2
  const g=(a,b)=>ROWS.slice(a,b).map((r,ri)=>r.cells.map(c=>c?`<button class="kc ${a+ri<st.kana?'':'lk'}" data-act="say" data-t="${c.ch}"><span>${c.ch}</span><small>${c.ro} · ${c.ko}</small></button>`:'<span></span>').join('')).join('');
  $('#kn-h').innerHTML=g(0,10);$('#kn-k').innerHTML=g(10,20)}
 
-const vinfo=()=>'음성: '+(hasSS&&!ssBad&&jv?'기기의 일본어 음성 ('+jv.name+')':tts?'Claude 음성':hasSS&&!ssBad?'기기 기본 음성 (일본어 음성이 설치되지 않았을 수 있어요)':'사용할 수 있는 음성이 없어요');
+const vinfo=()=>(CL?'음성: 녹음된 일본어 음성 ('+Object.keys(CL).length+'개 · 표현·대화문·가나). AI 회화 음성은 ':'음성: ')+(hasSS&&!ssBad&&jv?'기기의 일본어 음성 ('+jv.name+')':tts?'Claude 음성':hasSS&&!ssBad?'기기 기본 음성 (일본어 음성이 설치되지 않았을 수 있어요)':'사용할 수 있는 음성이 없어요');
 function vPlan(){$('#vinfo').textContent=vinfo();$('#rate').value=st.rate;$('#rate-v').textContent=st.rate.toFixed(1)+'배';$('#sync').textContent=syncOn?'진행 상황이 계정에 저장돼서 폰·PC 어디서 열어도 이어져요.':'진행 상황은 이 기기 브라우저에만 저장돼요.'}
 
 const T={u:0,api:[],log:[],busy:false,err:'',hint:false,set:false};
@@ -725,7 +731,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='review'){if(learned().length)open('review',buildReview(),{})}
  else if(a==='kana'){const k=buildKana();open('kana',k.steps,{pool:k.pool})}
  else if(a==='opt'&&S)check(b.dataset.v===S.steps[S.i].ans,b);
- else if(a==='tok'&&S&&!S.lock){const bi=+b.dataset.b;if(!S.pick.includes(bi)){S.pick.push(bi);say(S.steps[S.i].bank[bi]);drawArr()}}
+ else if(a==='tok'&&S&&!S.lock){const bi=+b.dataset.b;if(!S.pick.includes(bi)){S.pick.push(bi);say(S.steps[S.i].bank[bi],null,true);drawArr()}}
  else if(a==='untok'&&S&&!S.lock){S.pick.splice(+b.dataset.k,1);drawArr()}
  else if(a==='arrchk'&&S){const s=S.steps[S.i];check(S.pick.map(bi=>s.bank[bi]).join('')===s.p.j,null)}
  else if(a==='next'&&S)next();
