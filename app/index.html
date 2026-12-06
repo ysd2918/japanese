@@ -353,6 +353,7 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
       <section class="card set">
         <h2>설정</h2>
         <label for="rate">음성 속도 <b id="rate-v"></b><input type="range" id="rate" min="0.6" max="1.2" step="0.1"></label>
+        <p class="muted" id="vinfo"></p>
         <p class="muted" id="sync"></p>
         <div><button class="go alt sm" data-act="testvoice">음성 테스트</button> <button class="go sm" data-act="reset" style="background:var(--bad);box-shadow:none">진행 초기화</button></div>
       </section>
@@ -567,11 +568,18 @@ let jv=null,tts=null;const hasSS='speechSynthesis' in window;
 const pv=()=>{try{const vs=speechSynthesis.getVoices();jv=vs.find(v=>/^ja[-_]JP/i.test(v.lang))||vs.find(v=>/^ja/i.test(v.lang))||null}catch(e){}};
 if(hasSS){pv();try{speechSynthesis.addEventListener('voiceschanged',pv)}catch(e){}}
 use('tts').then(t=>{tts=t});
+let ssBad=false,ssOK=false,eng='';
+function viaTTS(t,onEnd){if(!tts)return false;eng='claude';tts.speak(t,{language:'ja',rate:Math.min(1.5,Math.max(.7,st.rate))}).then(()=>{onEnd&&onEnd()}).catch(e=>{const c=e&&e.code;if(c==='not_granted'){tts=null;toast('Claude 음성이 꺼져 있어요. 기기 음성 설정을 확인해 주세요.')}else if(c==='rate_limited')toast('잠깐 뒤에 다시 눌러 주세요.');else if(c&&!/busy|stop|cancel|interrupt/.test(c))toast('음성을 재생하지 못했어요 ('+c+')')});return true}
+function viaSS(t,onEnd,fail){try{const s=speechSynthesis;if(s.speaking||s.pending)s.cancel();try{s.resume()}catch(e){}
+ const u=new SpeechSynthesisUtterance(t);if(jv)u.voice=jv;u.lang=jv?jv.lang:'ja-JP';u.rate=st.rate;let started=false,gone=false;
+ const bad=()=>{if(gone)return;gone=true;ssBad=true;fail()};
+ u.onstart=()=>{started=true;ssOK=true};u.onend=()=>{if(started&&onEnd)onEnd()};
+ u.onerror=ev=>{if(!started&&!/interrupted|canceled/.test(ev.error||''))bad()};
+ s.speak(u);eng='device';setTimeout(()=>{if(!started&&!ssOK)bad()},1800);return true}catch(e){return false}}
 function say(text,onEnd){const t=String(text).replace(/\|/g,'').replace(/〇〇/g,'なになに');
- const ss=v=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang=v?v.lang:'ja-JP';u.rate=st.rate;if(onEnd)u.onend=onEnd;speechSynthesis.speak(u)};
- try{if(hasSS&&jv){ss(jv);return}}catch(e){}
- if(tts){tts.speak(t,{language:'ja',rate:Math.min(1.5,Math.max(.7,st.rate))}).then(()=>{onEnd&&onEnd()}).catch(()=>{});return}
- try{if(hasSS){ss(null);return}}catch(e){}
+ const fail=()=>{if(!viaTTS(t,onEnd))toast('음성이 나오지 않아요. 무음 모드(벨소리 스위치)와 볼륨을 확인해 주세요.')};
+ if(hasSS&&!ssBad&&(jv||!tts)&&viaSS(t,onEnd,fail))return;
+ if(viaTTS(t,onEnd))return;
  toast('이 기기에서는 음성을 재생할 수 없어요')}
 function sayAll(lines){let i=0;const nx=()=>{if(i<lines.length)say(lines[i++],()=>setTimeout(nx,350))};nx()}
 function hush(){try{speechSynthesis.cancel()}catch(e){}try{const r=tts&&tts.stop();r&&r.catch&&r.catch(()=>{})}catch(e){}}
@@ -621,7 +629,8 @@ function vKana(){$('#kn-lv').textContent=`${st.kana}/20행 해금 · ${st.kana<2
  const g=(a,b)=>ROWS.slice(a,b).map((r,ri)=>r.cells.map(c=>c?`<button class="kc ${a+ri<st.kana?'':'lk'}" data-act="say" data-t="${c.ch}"><span>${c.ch}</span><small>${c.ro} · ${c.ko}</small></button>`:'<span></span>').join('')).join('');
  $('#kn-h').innerHTML=g(0,10);$('#kn-k').innerHTML=g(10,20)}
 
-function vPlan(){$('#rate').value=st.rate;$('#rate-v').textContent=st.rate.toFixed(1)+'배';$('#sync').textContent=syncOn?'진행 상황이 계정에 저장돼서 폰·PC 어디서 열어도 이어져요.':'진행 상황은 이 기기 브라우저에만 저장돼요.'}
+const vinfo=()=>'음성: '+(hasSS&&!ssBad&&jv?'기기의 일본어 음성 ('+jv.name+')':tts?'Claude 음성':hasSS&&!ssBad?'기기 기본 음성 (일본어 음성이 설치되지 않았을 수 있어요)':'사용할 수 있는 음성이 없어요');
+function vPlan(){$('#vinfo').textContent=vinfo();$('#rate').value=st.rate;$('#rate-v').textContent=st.rate.toFixed(1)+'배';$('#sync').textContent=syncOn?'진행 상황이 계정에 저장돼서 폰·PC 어디서 열어도 이어져요.':'진행 상황은 이 기기 브라우저에만 저장돼요.'}
 
 const T={u:0,api:[],log:[],busy:false,err:'',hint:false,set:false};
 const unlocked=()=>{const n=nextU();return uniq([...st.done,...(n<0?[]:[n])]).sort((a,b)=>a-b)};
@@ -731,7 +740,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='tknew')talkStart();
  else if(a==='tkhint'){T.hint=!T.hint;drawTalk()}
  else if(a==='tkuse'){const m=T.log[T.log.length-1];const i=$('#tk-in');if(i&&m&&m.v){i.value=m.v.hint;i.focus()}}
- else if(a==='testvoice')say('こんにちは。今日も一緒にがんばろう！');
+ else if(a==='testvoice'){say('こんにちは。今日も一緒にがんばろう！');setTimeout(()=>{const v=$('#vinfo');if(v)v.textContent=vinfo()},2200)}
  else if(a==='reset')confirmBox('모든 진행 상황(XP, 연속 기록, 복습 카드)을 지울까요? 되돌릴 수 없어요.',()=>{const r=st.rate;st=blank();st.rate=r;save();cur='home';render();toast('초기화했어요')});
 });
 document.addEventListener('submit',e=>{if(e.target.id!=='tk-f')return;e.preventDefault();const i=$('#tk-in'),t=i.value.trim();if(!t||T.busy)return;i.value='';talkSend(t)});
