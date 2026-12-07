@@ -107,6 +107,8 @@ nav.tabs button[aria-current=page]{color:var(--red);font-weight:700}
 .padans{position:absolute;inset:0;display:grid;place-items:center;font-size:min(62vw,230px);line-height:1;color:var(--red);opacity:.35;pointer-events:none;z-index:2}
 .padans[hidden]{display:none}
 .padbar{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:360px;margin:10px auto 0}
+.said{font-size:14px;color:var(--mut);margin:6px 0}
+.said s{color:var(--bad)}
 .rv{margin-top:18px;padding:16px;border-radius:14px;background:var(--card)}
 .rb{display:block;font-size:13px;color:var(--mut);font-weight:400}
 .hg{display:block;font-size:14px;color:var(--ind);font-weight:400;font-family:'Noto Sans KR',sans-serif}
@@ -556,7 +558,7 @@ const INT=[0,1,2,4,8,16,32];
 const P=[],PM={};
 U.forEach((u,ui)=>u.p.forEach((x,pi)=>{const o={id:ui+'-'+pi,u:ui,tok:x[0].split('|'),j:x[0].replace(/\|/g,''),r:x[1],k:x[2],n:x[3],t:x[4]};P.push(o);PM[o.id]=o}));
 const RD={};P.forEach(p=>{RD[p.j]=p.r});U.forEach(u=>u.d.forEach(l=>{RD[l[1]]=l[2]}));
-const aid=t=>{const a=st.aid??0,r=RD[t];let h='';if(a<2&&r)h+=`<span class="rb jp">${esc(r)}</span>`;if(a===0&&HG[t])h+=`<span class="hg">${esc(HG[t])}</span>`;return h};
+const aid=t=>{const a=st.aid??0,r=RD[t],g=HG[t]||(Object.values(st.mine||{}).find(x=>x.j===t)||{}).hg;let h='';if(a<2&&r)h+=`<span class="rb jp">${esc(r)}</span>`;if(a===0&&g)h+=`<span class="hg">${esc(g)}</span>`;return h};
 const NRX=/([一-鿿々ぁ-ゖァ-ヺー〜]+(?:[、！？。…]*[一-鿿々ぁ-ゖァ-ヺー〜]+)*[！？。…]?)(?:\(([ぁ-ゖー]+)\))?/g;
 const noteH=n=>{let o='',i=0,m;const a=st.aid??0;NRX.lastIndex=0;while((m=NRX.exec(n))){o+=esc(n.slice(i,m.index));const t=m[1],x=NS[t]||['',''];const r=m[2]||x[0];o+=`<button class="jw" data-act="say" data-t="${esc(t)}"><span class="jp">${esc(t)}</span>${a<2&&r?`<small class="jp">${esc(r)}</small>`:''}${a===0&&x[1]?`<small class="hg">${esc(x[1])}</small>`:''}</button>`;i=m.index+m[0].length}return o+esc(n.slice(i))};
 const SPK='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
@@ -574,7 +576,7 @@ const uniq=a=>[...new Set(a)];
 const one=a=>a[Math.random()*a.length|0];
 
 const KEY='nihongo-sen-v1';
-const blank=()=>({aid:0,xp:0,streak:0,best:0,last:'',days:{},done:[],cards:{},kana:2,q:{d:'',lesson:0,review:0,kana:0,chat:0,input:0},rate:.9,upd:0});
+const blank=()=>({mine:{},aid:0,xp:0,streak:0,best:0,last:'',days:{},done:[],cards:{},kana:2,q:{d:'',lesson:0,review:0,kana:0,chat:0,input:0},rate:.9,upd:0});
 let st=blank();
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)st=Object.assign(blank(),s)}catch(e){}
 const qd=()=>{if(st.q.d!==today())st.q={d:today(),lesson:0,review:0,kana:0,chat:0,input:0};return st.q};
@@ -617,7 +619,10 @@ function hush(){try{au.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
 
 function gain(n){const d=today();if(st.last!==d){st.streak=st.last===shift(d,-1)?st.streak+1:1;st.last=d;st.best=Math.max(st.best,st.streak)}st.xp+=n;st.days[d]=(st.days[d]||0)+n;save()}
 const streak=()=>st.last===today()||st.last===shift(today(),-1)?st.streak:0;
-const learned=()=>Object.keys(st.cards).filter(id=>PM[id]);
+const mineP=id=>{const m=st.mine&&st.mine[id];if(!m)return null;const bl=typeof m.bl==='string'?m.bl.split('|').filter(Boolean):[];return{id,u:-1,mine:1,j:m.j,tok:bl.join('')===m.j&&bl.length>1?bl:[m.j],r:'',k:m.k||'(뜻 없음)',n:m.n||'',t:0,said:m.said||'',hg:m.hg||''}};
+const gp=id=>PM[id]||mineP(id);
+const learned=()=>Object.keys(st.cards).filter(id=>gp(id));
+function addMine(f,said){if(!f||!f.better)return;st.mine=st.mine||{};if(Object.values(st.mine).some(x=>x.j===f.better))return;const id='m'+Date.now().toString(36);st.mine[id]={j:f.better,k:f.ko,n:f.note,said,hg:f.hg,bl:f.bl,at:today()};st.cards[id]={b:1,d:shift(today(),1)};f.saved=1;save()}
 const due=()=>learned().filter(id=>st.cards[id].d<=today());
 const nextU=()=>{for(let i=0;i<U.length;i++)if(!st.done.includes(i))return i;return -1};
 let tT=0;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,2600)}
@@ -652,9 +657,9 @@ function vHome(){const n=nextU(),q=qd(),dc=due().length;
  $('#wk').textContent=`연속 ${streak()}일 · 최고 ${st.best}일 · 오늘 ${st.days[d0]||0} XP · 지나온 역 ${st.done.length}/${U.length}`}
 
 function vReview(){const d=due(),L=learned();$('#rv-n').textContent=d.length;const b=$('#rv-go');b.disabled=!L.length;b.textContent=d.length?'복습 시작':'자유 연습';
- $('#rv-sub').textContent=L.length?`익힌 표현 ${L.length}개 · 완전히 외운 표현 ${L.filter(id=>st.cards[id].b>=5).length}개`:'첫 레슨을 끝내면 여기서 복습이 시작돼요.';plist()}
-function plist(){const f=$('#rv-q').value.trim().toLowerCase();const L=learned().map(id=>PM[id]).filter(p=>!f||(p.j+p.r+p.k).toLowerCase().includes(f));
- $('#rv-list').innerHTML=L.length?L.map(p=>{const b=Math.min(5,st.cards[p.id].b);return `<li><button class="spk" data-act="say" data-t="${esc(p.j)}" aria-label="듣기">${SPK}</button><div><b class="jp">${esc(p.j)}</b><small>${aid(p.j)}</small><span>${esc(p.k)}</span></div><em title="암기 단계">${'●'.repeat(b)}${'○'.repeat(5-b)}</em></li>`}).join(''):`<li class="empty">${f?'검색 결과가 없어요':'아직 익힌 표현이 없어요. 홈에서 첫 역으로 출발해 보세요.'}</li>`}
+ const nm=L.filter(id=>id[0]==='m').length;$('#rv-sub').textContent=L.length?`익힌 표현 ${L.length-nm}개 · 내 실수 ${nm}개 · 완전히 외운 표현 ${L.filter(id=>st.cards[id].b>=5).length}개`:'첫 레슨을 끝내면 여기서 복습이 시작돼요.';plist()}
+function plist(){const f=$('#rv-q').value.trim().toLowerCase();const L=learned().map(gp).sort((a,b)=>(b.mine||0)-(a.mine||0)).filter(p=>!f||(p.j+p.r+p.k+(p.said||'')).toLowerCase().includes(f));
+ $('#rv-list').innerHTML=L.length?L.map(p=>{const b=Math.min(5,st.cards[p.id].b);return `<li><button class="spk" data-act="say" data-t="${esc(p.j)}" aria-label="듣기">${SPK}</button><div><b class="jp">${esc(p.j)}</b><small>${aid(p.j)}</small><span>${esc(p.k)}</span>${p.mine?`<span class="said">내 실수: <s class="jp">${esc(p.said)}</s> <button class="mini" data-act="delmine" data-id="${esc(p.id)}">삭제</button></span>`:''}</div><em title="암기 단계">${'●'.repeat(b)}${'○'.repeat(5-b)}</em></li>`}).join(''):`<li class="empty">${f?'검색 결과가 없어요':'아직 익힌 표현이 없어요. 홈에서 첫 역으로 출발해 보세요.'}</li>`}
 
 function vKana(){$('#kn-lv').textContent=`${st.kana}/20행 해금 · ${st.kana<20?'다음: '+ROWS[st.kana].name:'모두 해금!'}`;
  const g=(a,b)=>ROWS.slice(a,b).map((r,ri)=>r.cells.map(c=>c?`<button class="kc ${a+ri<st.kana?'':'lk'}" data-act="say" data-t="${c.ch}"><span>${c.ch}</span><small>${c.ro} · ${c.ko}</small></button>`:'<span></span>').join('')).join('');
@@ -672,7 +677,7 @@ function vTalk(){const box=$('#tk');
  box.innerHTML=`<div class="tkbar"><label for="tk-u">상황<select id="tk-u">${ul.map(i=>`<option value="${i}" ${i===T.u?'selected':''}>${i+1}. ${ST[i][2]} · ${esc(U[i].t)}</option>`).join('')}</select></label><button class="go alt sm" data-act="tknew">${T.log.length?'새 대화':'대화 시작'}</button></div><p class="mis"><b>미션</b> ${esc(U[T.u].m)}<br><span class="muted">일본어가 막히면 한국어로 써도 돼요. 유이가 자연스러운 일본어로 고쳐 줘요.</span></p><div class="chat" id="tk-log"></div><form class="compose" id="tk-f"><textarea id="tk-in" rows="1" placeholder="히라가나로 답해 보세요 (한국어도 OK)" aria-label="메시지"></textarea><button class="go sm" ${T.log.length?'':'disabled'}>보내기</button></form>`;
  drawTalk()}
 function drawTalk(){const el=$('#tk-log');if(!el)return;const last=T.log.length-1;
- el.innerHTML=(T.log.length?'':'<p class="muted">‘대화 시작’을 누르면 유이가 먼저 말을 걸어요.</p>')+T.log.map((m,i)=>m.role==='ai'?`<div class="msg ai"><div class="ja jp">${esc(m.v.ja)}</div>${m.v.yomi&&m.v.yomi!==m.v.ja?`<div class="yomi jp">${esc(m.v.yomi)}</div>`:''}<div class="ko">${esc(m.v.ko)}</div><div class="acts"><button class="mini" data-act="say" data-t="${esc(m.v.ja)}">듣기</button>${i===last&&m.v.hint?`<button class="mini" data-act="tkhint">${T.hint?'힌트 숨기기':'뭐라고 답하지?'}</button>`:''}</div>${i===last&&T.hint&&m.v.hint?`<div class="hint"><b class="jp">${esc(m.v.hint)}</b><div>${esc(m.v.hint_ko)}</div><div class="acts"><button class="mini" data-act="say" data-t="${esc(m.v.hint)}">듣기</button><button class="mini" data-act="tkuse">이걸로 입력</button></div></div>`:''}</div>`:`<div class="msg me jp">${esc(m.text)}</div>${m.fix?`<div class="fix"><b>더 자연스럽게</b><span class="jp">${esc(m.fix.better)}</span><small>${esc(m.fix.note)}</small><div class="acts"><button class="mini" data-act="say" data-t="${esc(m.fix.better)}">듣기</button></div></div>`:''}`).join('')+(T.busy?'<div class="msg ai typing">유이가 입력 중…</div>':'')+(T.err?`<p class="err">${esc(T.err)}</p>`:'');
+ el.innerHTML=(T.log.length?'':'<p class="muted">‘대화 시작’을 누르면 유이가 먼저 말을 걸어요.</p>')+T.log.map((m,i)=>m.role==='ai'?`<div class="msg ai"><div class="ja jp">${esc(m.v.ja)}</div>${m.v.yomi&&m.v.yomi!==m.v.ja?`<div class="yomi jp">${esc(m.v.yomi)}</div>`:''}<div class="ko">${esc(m.v.ko)}</div><div class="acts"><button class="mini" data-act="say" data-t="${esc(m.v.ja)}">듣기</button>${i===last&&m.v.hint?`<button class="mini" data-act="tkhint">${T.hint?'힌트 숨기기':'뭐라고 답하지?'}</button>`:''}</div>${i===last&&T.hint&&m.v.hint?`<div class="hint"><b class="jp">${esc(m.v.hint)}</b><div>${esc(m.v.hint_ko)}</div><div class="acts"><button class="mini" data-act="say" data-t="${esc(m.v.hint)}">듣기</button><button class="mini" data-act="tkuse">이걸로 입력</button></div></div>`:''}</div>`:`<div class="msg me jp">${esc(m.text)}</div>${m.fix?`<div class="fix"><b>더 자연스럽게</b><span class="jp">${esc(m.fix.better)}</span>${m.fix.hg&&(st.aid??0)===0?`<small class="hg">${esc(m.fix.hg)}</small>`:''}${m.fix.ko?`<small>${esc(m.fix.ko)}</small>`:''}<small>${esc(m.fix.note)}</small><div class="acts"><button class="mini" data-act="say" data-t="${esc(m.fix.better)}">듣기</button>${m.fix.saved?'<span class="muted" style="font-size:12px;align-self:center">복습 카드에 저장됨</span>':''}</div></div>`:''}`).join('')+(T.busy?'<div class="msg ai typing">유이가 입력 중…</div>':'')+(T.err?`<p class="err">${esc(T.err)}</p>`:'');
  const b=$('#tk-f button');if(b)b.disabled=T.busy||!T.log.length}
 function sys(u){const x=U[u];return `너는 일본어 회화 파트너 '유이'(도쿄에 사는 24살 회사원, 밝고 친근함)야. 상대는 한국인 일본어 초보자야.
 상황: ${x.m}
@@ -685,17 +690,17 @@ function sys(u){const x=U[u];return `너는 일본어 회화 파트너 '유이'(
 - 사용자가 일본어로 썼다면 틀리거나 부자연스러운 부분을 fix로 고쳐 줘. 이미 자연스러우면 fix는 null. fix.better는 히라가나·가타카나 위주로 써 줘.
 - 사용자가 한국어로 썼다면 fix.better에 그 말을 자연스러운 일본어로 알려 주고, 대화는 그 뜻대로 이어가.
 - 반드시 JSON 객체 하나만 출력해. 다른 글은 쓰지 마.
-{"ja":"유이의 대사(일본어)","yomi":"ja 전체를 히라가나로 쓴 읽기","ko":"ja의 한국어 번역","fix":null 또는 {"better":"더 자연스러운 일본어","note":"짧은 한국어 설명"},"hint":"사용자가 이어서 말할 만한 짧은 일본어 답","hint_ko":"hint의 한국어 뜻"}`}
+{"ja":"유이의 대사(일본어)","yomi":"ja 전체를 히라가나로 쓴 읽기","ko":"ja의 한국어 번역","fix":null 또는 {"better":"더 자연스러운 일본어(짧은 한 문장)","ko":"better의 한국어 뜻","hg":"better의 실제 발음을 한글로 (조사 は는 와, 장음은 -)","bl":"better를 의미 단위 2~6개 블록으로 나눠 |로 이은 것 (이으면 better와 똑같아야 함)","note":"무엇이 왜 틀렸는지 짧은 한국어 설명"},"hint":"사용자가 이어서 말할 만한 짧은 일본어 답","hint_ko":"hint의 한국어 뜻"}`}
 const parseJ=t=>{const s=String(t||''),a=s.indexOf('{'),b=s.lastIndexOf('}');return JSON.parse(s.slice(a,b+1))};
 async function ask(msgs){let v;if(typeof sample.json==='function')v=await sample.json(msgs,{cache:false});else{const r=await sample(msgs,{cache:false});v=parseJ(r.text)}if(typeof v==='string')v=parseJ(v);return v}
 async function talkSend(text){if(T.busy||!sample)return;T.err='';T.hint=false;
  if(text){T.log.push({role:'me',text});T.api.push({role:'user',content:text})}
  T.busy=true;drawTalk();window.scrollTo(0,document.body.scrollHeight);
  try{const r=await ask(T.api);const s=x=>typeof x==='string'?x:'';
-  const v={ja:s(r&&r.ja),yomi:s(r&&r.yomi),ko:s(r&&r.ko),fix:r&&r.fix&&s(r.fix.better)?{better:s(r.fix.better),note:s(r.fix.note)}:null,hint:s(r&&r.hint),hint_ko:s(r&&r.hint_ko)};
+  const v={ja:s(r&&r.ja),yomi:s(r&&r.yomi),ko:s(r&&r.ko),fix:r&&r.fix&&s(r.fix.better)?{better:s(r.fix.better),note:s(r.fix.note),ko:s(r.fix.ko),hg:s(r.fix.hg),bl:s(r.fix.bl)}:null,hint:s(r&&r.hint),hint_ko:s(r&&r.hint_ko)};
   if(!v.ja)throw{code:'bad'};
   T.api.push({role:'assistant',content:JSON.stringify(v)});
-  if(text){T.log[T.log.length-1].fix=v.fix;const q=qd();q.chat++;if(q.chat===3){gain(15);toast('AI 회화 미션 완료! +15 XP')}else save()}
+  if(text){T.log[T.log.length-1].fix=v.fix;if(v.fix)addMine(v.fix,text);const q=qd();q.chat++;if(q.chat===3){gain(15);toast('AI 회화 미션 완료! +15 XP')}else save()}
   T.log.push({role:'ai',v})}
  catch(e){if(text){T.api.pop();T.log.pop();const i=$('#tk-in');if(i)i.value=text}
   const c=e&&e.code;T.err=c==='not_granted'?'AI 사용이 허용되지 않았어요.':c==='rate_limited'?'잠깐 쉬었다가 다시 보내 주세요.':'답을 받지 못했어요. 다시 보내 주세요.';
@@ -709,7 +714,7 @@ function closeS(){hush();$('#ses').hidden=true;document.body.style.overflow='';S
 const sq=h=>{const e=$('#sq');e.innerHTML=h;e.scrollTop=0};
 const sf=h=>{$('#sf').innerHTML=`<div class="w">${h}</div>`};
 function step(){const s=S.steps[S.i];$('#bar').style.width=(S.i/S.steps.length*100)+'%';S.pick=[];S.lock=false;$('#sf').className='sf';R[s.k](s)}
-const near=(p,f)=>{const v=f(p),same=uniq(P.filter(x=>x.u===p.u).map(f)).filter(t=>t!==v),near2=uniq(P.filter(x=>Math.abs(x.u-p.u)<=2&&x.u!==p.u).map(f)).filter(t=>t!==v&&!same.includes(t));return [...pick(same,2),...pick(near2,3)].slice(0,3)};
+const near=(p,f)=>{if(p.mine){const v=f(p),pool=uniq([...Object.keys(st.mine||{}).map(mineP),...learned().map(gp)].filter(Boolean).map(f)).filter(t=>t!==v),o=pick(pool,3);return o.length>=3?o:[...o,...pick(uniq(P.map(f)).filter(t=>t!==v&&!o.includes(t)),3-o.length)]}const v=f(p),same=uniq(P.filter(x=>x.u===p.u).map(f)).filter(t=>t!==v),near2=uniq(P.filter(x=>Math.abs(x.u-p.u)<=2&&x.u!==p.u).map(f)).filter(t=>t!==v&&!same.includes(t));return [...pick(same,2),...pick(near2,3)].slice(0,3)};
 const optsH=(o,cls,ai)=>`<div class="opts">${o.map(t=>`<button class="opt ${cls||''}" data-act="opt" data-v="${esc(t)}">${esc(t)}${ai?aid(t):''}</button>`).join('')}</div>`;
 const spk=t=>`<button class="spk" data-act="say" data-t="${esc(t)}" aria-label="듣기">${SPK}</button>`;
 const R={
@@ -718,7 +723,7 @@ const R={
  mcj(s){const p=s.p;s.ans=p.j;s.o=s.o||shuf([p.j,...near(p,x=>x.j)]);sq(`<p class="lab">일본어로 뭐라고 할까요?</p><div class="mean" style="font-size:26px">${esc(p.k)}</div>${optsH(s.o,'jp',1)}`);sf('')},
  lis(s){const p=s.p;s.ans=p.j;s.o=s.o||shuf([p.j,...near(p,x=>x.j)]);sq(`<p class="lab">듣고 고르세요</p><button class="play" data-act="say" data-t="${esc(p.j)}" aria-label="다시 듣기">${SPK}</button>${optsH(s.o,'jp',1)}`);say(p.j);sf('')},
  arr(s){if(!s.bank)s.bank=shuf(s.p.tok);drawArr()},
- rec(s){const p=s.p;sq(`<p class="lab">떠올려서 소리 내어 말해 보세요</p><div class="mean" style="font-size:26px">${esc(p.k)}</div><p class="tip">보기 없이 직접 떠올리는 게 기억에 가장 오래 남아요. 머릿속으로만 하지 말고 입 밖으로 말해 보세요.</p><div id="rv"></div>`);sf('<button class="go alt" data-act="reveal">정답 보기</button>')},
+ rec(s){const p=s.p;sq(`<p class="lab">떠올려서 소리 내어 말해 보세요</p><div class="mean" style="font-size:26px">${esc(p.k)}</div>${p.mine?`<p class="said">유이와 대화할 때 내가 쓴 말: <s class="jp">${esc(p.said)}</s></p>`:''}<p class="tip">보기 없이 직접 떠올리는 게 기억에 가장 오래 남아요. 머릿속으로만 하지 말고 입 밖으로 말해 보세요.</p><div id="rv"></div>`);sf('<button class="go alt" data-act="reveal">정답 보기</button>')},
  rep(s){const d=U[s.u].d,a=d[s.i],b=d[s.i+1];s.ans=b[1];if(!s.o){const pool=uniq([...d.filter((l,k)=>k!==s.i&&k!==s.i+1).map(l=>l[1]),...U.slice(0,s.u).flatMap(u=>u.d.map(l=>l[1]))]).filter(t=>t!==b[1]);s.o=shuf([b[1],...pick(pool,3).concat(pick(uniq(U.flatMap(u=>u.d.map(l=>l[1]))).filter(t=>t!==b[1]&&t!==a[1]&&!pool.includes(t)),3)).slice(0,3)])}sq(`<p class="lab">대화를 이어 보세요</p><div class="say lrow">${spk(a[1])}<div><b class="jp">${esc(a[1])}</b>${aid(a[1])}<div class="muted">${esc(a[3])}</div></div></div>${optsH(s.o,'jp',1)}`);say(a[1]);sf('')},
  sh(s){const d=U[s.u].d;sq(`<p class="lab">대화문 · 듣고 따라 말하기 (이 대화로 문제가 나와요)</p><div class="dl">${d.map(l=>`<div class="ln ${l[0]}">${spk(l[1])}<div><b class="jp">${esc(l[1])}</b><small>${aid(l[1])}</small><span>${esc(l[3])}</span></div></div>`).join('')}</div><p style="margin-top:14px"><button class="go alt sm" data-act="sayall">대화 전체 듣기</button></p><p class="tip">처음엔 글을 보면서, 두 번째는 화면을 보지 말고 따라 해 보세요. 억양까지 흉내 내면 최고예요. 속도는 전략 탭의 설정에서 바꿀 수 있어요.</p>`);sf('<button class="go" data-act="next">3번 따라 말했어요</button>')},
  kc(s){const c=s.c,pool=S.meta.pool;const lab=x=>x.ro+' · '+x.ko;s.ans=lab(c);s.o=s.o||shuf([s.ans,...pick(uniq(pool.map(lab)).filter(t=>t!==s.ans),3)]);sq(`<p class="lab">이 글자는 어떻게 읽을까요?</p><div class="kbig jp">${c.ch}</div>${optsH(s.o)}`);sf('')},
@@ -736,7 +741,7 @@ function check(ok,btn){if(S.lock)return;S.lock=true;const s=S.steps[S.i];
  document.querySelectorAll('#sq .opt,#sq .tok').forEach(b=>b.disabled=true);
  if(!s.retry){S.n++;if(ok)S.ok++;if(S.kind==='review'&&s.p)grade(s.p.id,ok)}
  if(!ok&&!s.retry)S.steps.push(Object.assign({},s,{retry:true,o:null,bank:null}));
- let line='';if(s.p)line=`<div class="jp">${esc(s.p.j)}</div>${aid(s.p.j)}<div>${esc(s.p.k)}</div>`;else if(s.c)line=`<div class="jp">${s.c.ch} = ${s.c.ro} · ${s.c.ko}</div>`;else if(s.k==='rep'){const l=U[s.u].d[s.i+1];line=`<div class="jp">${esc(l[1])}</div>${aid(l[1])}<div>${esc(l[3])}</div>`}
+ let line='';if(s.p)line=`<div class="jp">${esc(s.p.j)}</div>${aid(s.p.j)}<div>${esc(s.p.k)}</div>${s.p.mine&&s.p.n?`<div class="muted" style="font-size:14px">${esc(s.p.n)}</div>`:''}`;else if(s.c)line=`<div class="jp">${s.c.ch} = ${s.c.ro} · ${s.c.ko}</div>`;else if(s.k==='rep'){const l=U[s.u].d[s.i+1];line=`<div class="jp">${esc(l[1])}</div>${aid(l[1])}<div>${esc(l[3])}</div>`}
  $('#sf').className='sf '+(ok?'ok':'bad');
  sf(`<div class="fb"><strong>${ok?one(['좋아요!','완벽해요!','いいね！','すごい！']):'정답은'}</strong>${line}${!ok?'<div class="muted" style="font-size:14px">이 문제는 마지막에 한 번 더 나와요.</div>':''}</div><button class="go" data-act="next">계속</button>`);
  if(ok&&s.p&&!['lis','mcm','rec'].includes(s.k))say(s.p.j)}
@@ -754,10 +759,10 @@ function buildLesson(ui){const ps=P.filter(p=>p.u===ui),s=[];
  const o=shuf(ps),hard=[];let arr=0;
  o.forEach((p,i)=>{let k;if(i<2)k='rec';else if(arr<2&&p.tok.length>=3){k='arr';arr++}else k=i%2?'lis':'mcj';hard.push({k,p})});
  const d=U[ui].d,rp=[];for(let i=0;i<d.length-1;i++)if(d[i][0]!==d[i+1][0])rp.push({k:'rep',u:ui,i});
- const prev=pick(learned().map(id=>PM[id]).filter(p=>p.u!==ui),2).map(p=>({k:one(['rec','mcj','lis']),p,old:1}));
+ const prev=pick(learned().map(gp).filter(p=>p.u!==ui),2).map(p=>({k:p.mine?one(['rec','mcj']):one(['rec','mcj','lis']),p,old:1}));
  s.push(...shuf([...hard,...pick(rp,2),...prev]));return s}
 function buildReview(){let ids=due().sort((a,b)=>st.cards[a].d<st.cards[b].d?-1:1).slice(0,15);if(!ids.length)ids=pick(learned(),10);
- return shuf(ids).map(id=>{const p=PM[id],ks=['mcm','mcj','lis','rec','rec'];if(p.tok.length>=3)ks.push('arr','arr');return{k:one(ks),p}})}
+ return shuf(ids).map(id=>{const p=gp(id),ks=p.mine?['rec','rec','mcj']:['mcm','mcj','lis','rec','rec'];if(p.tok.length>=3)ks.push('arr','arr');return{k:one(ks),p}})}
 function buildKana(){const rows=ROWS.slice(0,st.kana),all=rows.flatMap(r=>r.cells.filter(Boolean)),nw=rows.slice(-2).flatMap(r=>r.cells.filter(Boolean)),seen=new Set,out=[];
  for(const c of[...pick(nw,6),...shuf(all)]){if(seen.has(c.ch))continue;seen.add(c.ch);out.push(c);if(out.length===12)break}
  while(out.length<12)out.push(one(all));
@@ -776,6 +781,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='next'&&S)next();
  else if(a==='reveal'&&S){const p=S.steps[S.i].p;$('#rv').innerHTML=`<div class="rv lrow">${spk(p.j)}<div><div class="big jp">${esc(p.j)}</div><div class="read">${aid(p.j)}</div></div></div>`;say(p.j);sf('<p style="margin:0;font-weight:700">제대로 말했나요?</p><div class="drow" style="margin:0"><button class="go sm" style="background:var(--bad);box-shadow:none" data-act="self" data-ok="0">못 떠올렸어요</button><button class="go sm" style="background:var(--ok);box-shadow:none" data-act="self" data-ok="1">맞게 말했어요</button></div>')}
  else if(a==='self'&&S)check(b.dataset.ok==='1',null);
+ else if(a==='delmine'){const id=b.dataset.id;confirmBox('이 실수 카드를 삭제할까요?',()=>{if(st.mine)delete st.mine[id];delete st.cards[id];save();render()})}
  else if(a==='padclear'){const cv=$('#pad');if(cv)cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}
  else if(a==='kreveal'&&S){const c=S.steps[S.i].c;$('#padans').hidden=false;say(c.ch);sf(`<p style="margin:0;font-weight:700">내가 쓴 글자와 비교해 보세요: <span class="jp" style="font-size:24px">${c.ch}</span></p><div class="drow" style="margin:0"><button class="go sm" style="background:var(--bad);box-shadow:none" data-act="self" data-ok="0">틀렸어요</button><button class="go sm" style="background:var(--ok);box-shadow:none" data-act="self" data-ok="1">맞게 썼어요</button></div>`)}
  else if(a==='sayall'&&S)sayAll(U[S.steps[S.i].u].d.map(l=>l[1]));
